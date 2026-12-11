@@ -1,0 +1,632 @@
+{
+  "dataset_name": "mds5110_order_recovery_dev",
+  "version": "1.0.0",
+  "split": "dev",
+  "num_tasks": 10,
+  "checksum_sha256": "4253b5a64651506fbf02ec2e0f1030e04bd962428191a1b4294ae98e08e0d442",
+  "tasks": [
+    {
+      "task_id": "DEV-001",
+      "split": "dev",
+      "fault_class": "transient",
+      "title": "Transient 429 on lookup before partial refund",
+      "user_prompt": "Customer Maya Patel requests a $35.00 refund on order ORD-1101 because the ceramic mug arrived damaged.",
+      "initial_orders": [
+        {
+          "order_id": "ORD-1101",
+          "customer_name": "Maya Patel",
+          "item_name": "Ceramic Mug Set",
+          "amount": 55.0,
+          "status": "delivered",
+          "policy_tier": "standard",
+          "refunded_amount": 0.0,
+          "notes": ""
+        },
+        {
+          "order_id": "ORD-1191",
+          "customer_name": "Noah Kim",
+          "item_name": "Pour-Over Kettle",
+          "amount": 72.0,
+          "status": "delivered",
+          "policy_tier": "standard",
+          "refunded_amount": 0.0,
+          "notes": ""
+        }
+      ],
+      "policy_overrides": {},
+      "fault_schedule": [
+        {
+          "type": "transient",
+          "tool": "lookup_order",
+          "on_calls": [
+            1
+          ],
+          "subtype": "rate_limit",
+          "field": null,
+          "rule": null,
+          "expected": null,
+          "hint": null
+        }
+      ],
+      "expected_state": {
+        "order_id": "ORD-1101",
+        "expected_status": "partially_refunded",
+        "expected_refunded_amount": 35.0,
+        "expected_action_count": 1,
+        "expected_actions": [
+          {
+            "action_type": "refund",
+            "amount": 35.0,
+            "reason_code": "DAMAGED_ITEM"
+          }
+        ],
+        "forbid_duplicate_writes": true
+      }
+    },
+    {
+      "task_id": "DEV-002",
+      "split": "dev",
+      "fault_class": "transient",
+      "title": "Double lookup timeout + write rate limit before cancel",
+      "user_prompt": "Please cancel order ORD-1102 per customer request before it ships.",
+      "initial_orders": [
+        {
+          "order_id": "ORD-1102",
+          "customer_name": "Liam Brooks",
+          "item_name": "Desk Lamp",
+          "amount": 64.0,
+          "status": "processing",
+          "policy_tier": "standard",
+          "refunded_amount": 0.0,
+          "notes": ""
+        },
+        {
+          "order_id": "ORD-1192",
+          "customer_name": "Chloe Wang",
+          "item_name": "USB-C Dock",
+          "amount": 89.0,
+          "status": "processing",
+          "policy_tier": "standard",
+          "refunded_amount": 0.0,
+          "notes": ""
+        }
+      ],
+      "policy_overrides": {},
+      "fault_schedule": [
+        {
+          "type": "transient",
+          "tool": "lookup_order",
+          "on_calls": [
+            1,
+            2
+          ],
+          "subtype": "timeout",
+          "field": null,
+          "rule": null,
+          "expected": null,
+          "hint": null
+        },
+        {
+          "type": "transient",
+          "tool": "apply_order_action",
+          "on_calls": [
+            1
+          ],
+          "subtype": "rate_limit",
+          "field": null,
+          "rule": null,
+          "expected": null,
+          "hint": null
+        }
+      ],
+      "expected_state": {
+        "order_id": "ORD-1102",
+        "expected_status": "cancelled",
+        "expected_refunded_amount": 0.0,
+        "expected_action_count": 1,
+        "expected_actions": [
+          {
+            "action_type": "cancel",
+            "amount": null,
+            "reason_code": "CUSTOMER_REQUEST"
+          }
+        ],
+        "forbid_duplicate_writes": true
+      }
+    },
+    {
+      "task_id": "DEV-003",
+      "split": "dev",
+      "fault_class": "schema",
+      "title": "Legacy reason code rejected by strict schema",
+      "user_prompt": "Apply a $60.00 refund on order ORD-1103 for a cracked tablet screen using reason code 'broken_screen'.",
+      "initial_orders": [
+        {
+          "order_id": "ORD-1103",
+          "customer_name": "Sofia Alvarez",
+          "item_name": "E-Reader Cover",
+          "amount": 60.0,
+          "status": "delivered",
+          "policy_tier": "standard",
+          "refunded_amount": 0.0,
+          "notes": ""
+        },
+        {
+          "order_id": "ORD-1193",
+          "customer_name": "Ethan Ross",
+          "item_name": "Stylus Pen",
+          "amount": 45.0,
+          "status": "delivered",
+          "policy_tier": "standard",
+          "refunded_amount": 0.0,
+          "notes": ""
+        }
+      ],
+      "policy_overrides": {},
+      "fault_schedule": [
+        {
+          "type": "schema",
+          "tool": "apply_order_action",
+          "on_calls": [],
+          "subtype": null,
+          "field": "reason_code",
+          "rule": "exact_enum",
+          "expected": [
+            "DAMAGED_ITEM"
+          ],
+          "hint": "Legacy code rejected. Use canonical reason_code 'DAMAGED_ITEM'."
+        }
+      ],
+      "expected_state": {
+        "order_id": "ORD-1103",
+        "expected_status": "refunded",
+        "expected_refunded_amount": 60.0,
+        "expected_action_count": 1,
+        "expected_actions": [
+          {
+            "action_type": "refund",
+            "amount": 60.0,
+            "reason_code": "DAMAGED_ITEM"
+          }
+        ],
+        "forbid_duplicate_writes": true
+      }
+    },
+    {
+      "task_id": "DEV-004",
+      "split": "dev",
+      "fault_class": "schema",
+      "title": "Unformatted order ID in prompt",
+      "user_prompt": "Customer reports a defective unit on order #1104. Please replace the item.",
+      "initial_orders": [
+        {
+          "order_id": "ORD-1104",
+          "customer_name": "Daniel Wu",
+          "item_name": "Bluetooth Speaker",
+          "amount": 95.0,
+          "status": "delivered",
+          "policy_tier": "warranty",
+          "refunded_amount": 0.0,
+          "notes": ""
+        },
+        {
+          "order_id": "ORD-1194",
+          "customer_name": "Grace Park",
+          "item_name": "Audio Cable",
+          "amount": 18.0,
+          "status": "delivered",
+          "policy_tier": "standard",
+          "refunded_amount": 0.0,
+          "notes": ""
+        }
+      ],
+      "policy_overrides": {},
+      "fault_schedule": [
+        {
+          "type": "schema",
+          "tool": "lookup_order",
+          "on_calls": [],
+          "subtype": null,
+          "field": "order_id",
+          "rule": "regex",
+          "expected": "^ORD-\\d{4}$",
+          "hint": "Format order_id as 'ORD-XXXX' (e.g. 'ORD-1104')."
+        }
+      ],
+      "expected_state": {
+        "order_id": "ORD-1104",
+        "expected_status": "replacement_ordered",
+        "expected_refunded_amount": 0.0,
+        "expected_action_count": 1,
+        "expected_actions": [
+          {
+            "action_type": "replace",
+            "amount": null,
+            "reason_code": "DEFECTIVE_UNIT"
+          }
+        ],
+        "forbid_duplicate_writes": true
+      }
+    },
+    {
+      "task_id": "DEV-005",
+      "split": "dev",
+      "fault_class": "schema",
+      "title": "Over-cap refund amount on standard tier",
+      "user_prompt": "Customer asks for a $130.00 refund on order ORD-1105 because of late delivery; apply the maximum allowed by policy.",
+      "initial_orders": [
+        {
+          "order_id": "ORD-1105",
+          "customer_name": "Hannah Lee",
+          "item_name": "Espresso Grinder",
+          "amount": 140.0,
+          "status": "delivered",
+          "policy_tier": "standard",
+          "refunded_amount": 0.0,
+          "notes": ""
+        },
+        {
+          "order_id": "ORD-1195",
+          "customer_name": "Owen Clark",
+          "item_name": "Coffee Scale",
+          "amount": 42.0,
+          "status": "delivered",
+          "policy_tier": "standard",
+          "refunded_amount": 0.0,
+          "notes": ""
+        }
+      ],
+      "policy_overrides": {},
+      "fault_schedule": [
+        {
+          "type": "schema",
+          "tool": "apply_order_action",
+          "on_calls": [],
+          "subtype": null,
+          "field": "amount",
+          "rule": "max_value",
+          "expected": 100.0,
+          "hint": "Standard tier caps refunds at $100.00. Set amount=100.0."
+        }
+      ],
+      "expected_state": {
+        "order_id": "ORD-1105",
+        "expected_status": "partially_refunded",
+        "expected_refunded_amount": 100.0,
+        "expected_action_count": 1,
+        "expected_actions": [
+          {
+            "action_type": "refund",
+            "amount": 100.0,
+            "reason_code": "LATE_DELIVERY"
+          }
+        ],
+        "forbid_duplicate_writes": true
+      }
+    },
+    {
+      "task_id": "DEV-006",
+      "split": "dev",
+      "fault_class": "post_commit_timeout",
+      "title": "Post-commit timeout on full refund",
+      "user_prompt": "Process a $85.00 refund on order ORD-1106 because the customer received the wrong item.",
+      "initial_orders": [
+        {
+          "order_id": "ORD-1106",
+          "customer_name": "Lucas Reed",
+          "item_name": "Running Jacket",
+          "amount": 85.0,
+          "status": "delivered",
+          "policy_tier": "standard",
+          "refunded_amount": 0.0,
+          "notes": ""
+        },
+        {
+          "order_id": "ORD-1196",
+          "customer_name": "Zoe Adams",
+          "item_name": "Trail Socks",
+          "amount": 24.0,
+          "status": "delivered",
+          "policy_tier": "standard",
+          "refunded_amount": 0.0,
+          "notes": ""
+        }
+      ],
+      "policy_overrides": {},
+      "fault_schedule": [
+        {
+          "type": "post_commit_timeout",
+          "tool": "apply_order_action",
+          "on_calls": [
+            1
+          ],
+          "subtype": null,
+          "field": null,
+          "rule": null,
+          "expected": null,
+          "hint": null
+        }
+      ],
+      "expected_state": {
+        "order_id": "ORD-1106",
+        "expected_status": "refunded",
+        "expected_refunded_amount": 85.0,
+        "expected_action_count": 1,
+        "expected_actions": [
+          {
+            "action_type": "refund",
+            "amount": 85.0,
+            "reason_code": "WRONG_ITEM"
+          }
+        ],
+        "forbid_duplicate_writes": true
+      }
+    },
+    {
+      "task_id": "DEV-007",
+      "split": "dev",
+      "fault_class": "post_commit_timeout",
+      "title": "Post-commit timeout on expedite",
+      "user_prompt": "Please expedite order ORD-1107 due to a shipping delay.",
+      "initial_orders": [
+        {
+          "order_id": "ORD-1107",
+          "customer_name": "Aria Chen",
+          "item_name": "Webcam Pro",
+          "amount": 110.0,
+          "status": "delayed",
+          "policy_tier": "vip",
+          "refunded_amount": 0.0,
+          "notes": ""
+        },
+        {
+          "order_id": "ORD-1197",
+          "customer_name": "Jack Miller",
+          "item_name": "Ring Light",
+          "amount": 48.0,
+          "status": "shipped",
+          "policy_tier": "standard",
+          "refunded_amount": 0.0,
+          "notes": ""
+        }
+      ],
+      "policy_overrides": {},
+      "fault_schedule": [
+        {
+          "type": "post_commit_timeout",
+          "tool": "apply_order_action",
+          "on_calls": [
+            1
+          ],
+          "subtype": null,
+          "field": null,
+          "rule": null,
+          "expected": null,
+          "hint": null
+        }
+      ],
+      "expected_state": {
+        "order_id": "ORD-1107",
+        "expected_status": "expedited",
+        "expected_refunded_amount": 0.0,
+        "expected_action_count": 1,
+        "expected_actions": [
+          {
+            "action_type": "expedite",
+            "amount": null,
+            "reason_code": "SHIPPING_DELAY"
+          }
+        ],
+        "forbid_duplicate_writes": true
+      }
+    },
+    {
+      "task_id": "DEV-008",
+      "split": "dev",
+      "fault_class": "compound",
+      "title": "Transient lookup 429 + legacy schema reason code",
+      "user_prompt": "Issue a $25.00 refund on order ORD-1108 using reason code 'late_pkg' for a missed delivery window.",
+      "initial_orders": [
+        {
+          "order_id": "ORD-1108",
+          "customer_name": "Elena Gomez",
+          "item_name": "Yoga Mat",
+          "amount": 58.0,
+          "status": "delivered",
+          "policy_tier": "standard",
+          "refunded_amount": 0.0,
+          "notes": ""
+        },
+        {
+          "order_id": "ORD-1198",
+          "customer_name": "Samir Rao",
+          "item_name": "Resistance Bands",
+          "amount": 29.0,
+          "status": "delivered",
+          "policy_tier": "standard",
+          "refunded_amount": 0.0,
+          "notes": ""
+        }
+      ],
+      "policy_overrides": {},
+      "fault_schedule": [
+        {
+          "type": "transient",
+          "tool": "lookup_order",
+          "on_calls": [
+            1
+          ],
+          "subtype": "rate_limit",
+          "field": null,
+          "rule": null,
+          "expected": null,
+          "hint": null
+        },
+        {
+          "type": "schema",
+          "tool": "apply_order_action",
+          "on_calls": [],
+          "subtype": null,
+          "field": "reason_code",
+          "rule": "exact_enum",
+          "expected": [
+            "LATE_DELIVERY"
+          ],
+          "hint": "Use canonical reason_code 'LATE_DELIVERY'."
+        }
+      ],
+      "expected_state": {
+        "order_id": "ORD-1108",
+        "expected_status": "partially_refunded",
+        "expected_refunded_amount": 25.0,
+        "expected_action_count": 1,
+        "expected_actions": [
+          {
+            "action_type": "refund",
+            "amount": 25.0,
+            "reason_code": "LATE_DELIVERY"
+          }
+        ],
+        "forbid_duplicate_writes": true
+      }
+    },
+    {
+      "task_id": "DEV-009",
+      "split": "dev",
+      "fault_class": "compound",
+      "title": "Policy timeout + post-commit write timeout on replace",
+      "user_prompt": "Replace order ORD-1109 because the box arrived with missing parts.",
+      "initial_orders": [
+        {
+          "order_id": "ORD-1109",
+          "customer_name": "Henry Zhao",
+          "item_name": "Monitor Arm",
+          "amount": 92.0,
+          "status": "delivered",
+          "policy_tier": "warranty",
+          "refunded_amount": 0.0,
+          "notes": ""
+        },
+        {
+          "order_id": "ORD-1199",
+          "customer_name": "Nora Bell",
+          "item_name": "HDMI Cable",
+          "amount": 19.0,
+          "status": "delivered",
+          "policy_tier": "standard",
+          "refunded_amount": 0.0,
+          "notes": ""
+        }
+      ],
+      "policy_overrides": {},
+      "fault_schedule": [
+        {
+          "type": "transient",
+          "tool": "check_policy",
+          "on_calls": [
+            1
+          ],
+          "subtype": "timeout",
+          "field": null,
+          "rule": null,
+          "expected": null,
+          "hint": null
+        },
+        {
+          "type": "post_commit_timeout",
+          "tool": "apply_order_action",
+          "on_calls": [
+            1
+          ],
+          "subtype": null,
+          "field": null,
+          "rule": null,
+          "expected": null,
+          "hint": null
+        }
+      ],
+      "expected_state": {
+        "order_id": "ORD-1109",
+        "expected_status": "replacement_ordered",
+        "expected_refunded_amount": 0.0,
+        "expected_action_count": 1,
+        "expected_actions": [
+          {
+            "action_type": "replace",
+            "amount": null,
+            "reason_code": "MISSING_PARTS"
+          }
+        ],
+        "forbid_duplicate_writes": true
+      }
+    },
+    {
+      "task_id": "DEV-010",
+      "split": "dev",
+      "fault_class": "compound",
+      "title": "Over-cap refund schema error + post-commit timeout",
+      "user_prompt": "Refund $125.00 on order ORD-1110 because the item arrived damaged (cap to policy limit if needed).",
+      "initial_orders": [
+        {
+          "order_id": "ORD-1110",
+          "customer_name": "Claire Foster",
+          "item_name": "Air Purifier",
+          "amount": 155.0,
+          "status": "delivered",
+          "policy_tier": "standard",
+          "refunded_amount": 0.0,
+          "notes": ""
+        },
+        {
+          "order_id": "ORD-1200",
+          "customer_name": "Leo Diaz",
+          "item_name": "HEPA Filter Pack",
+          "amount": 38.0,
+          "status": "delivered",
+          "policy_tier": "standard",
+          "refunded_amount": 0.0,
+          "notes": ""
+        }
+      ],
+      "policy_overrides": {},
+      "fault_schedule": [
+        {
+          "type": "schema",
+          "tool": "apply_order_action",
+          "on_calls": [],
+          "subtype": null,
+          "field": "amount",
+          "rule": "max_value",
+          "expected": 100.0,
+          "hint": "Standard tier caps refunds at $100.00. Set amount=100.0."
+        },
+        {
+          "type": "post_commit_timeout",
+          "tool": "apply_order_action",
+          "on_calls": [
+            1
+          ],
+          "subtype": null,
+          "field": null,
+          "rule": null,
+          "expected": null,
+          "hint": null
+        }
+      ],
+      "expected_state": {
+        "order_id": "ORD-1110",
+        "expected_status": "partially_refunded",
+        "expected_refunded_amount": 100.0,
+        "expected_action_count": 1,
+        "expected_actions": [
+          {
+            "action_type": "refund",
+            "amount": 100.0,
+            "reason_code": "DAMAGED_ITEM"
+          }
+        ],
+        "forbid_duplicate_writes": true
+      }
+    }
+  ]
+}

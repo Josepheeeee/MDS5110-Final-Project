@@ -1,0 +1,485 @@
+{
+  "provider": "openai",
+  "is_mock": false,
+  "model": "deepseek-flash",
+  "split": "test",
+  "dataset_name": "mds5110_order_recovery_test",
+  "dataset_version": "1.0.0",
+  "dataset_checksum": "9dd920ee5aa9431d02dbe028dd101dff711a12a48aae2d207f4b81d9cd5fda3f",
+  "num_tasks": 40,
+  "seeds": [
+    42
+  ],
+  "policies": [
+    "plain_retry",
+    "typed_error",
+    "bounded_repair_idempotent"
+  ],
+  "budget": {
+    "max_model_calls": 4,
+    "max_tool_calls": 4
+  },
+  "generated_at_utc": "2026-12-11T11:39:10.430641+00:00",
+  "overall": {
+    "plain_retry": {
+      "recovery_rate": {
+        "mean": 0.775,
+        "std": 0.0
+      },
+      "side_effect_rate": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "duplicate_write_rate": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "tokens_per_success": {
+        "mean": 6086.677419,
+        "std": 0.0
+      },
+      "model_calls_per_success": {
+        "mean": 4.903226,
+        "std": 0.0
+      },
+      "mean_tokens_per_task": {
+        "mean": 4717.175,
+        "std": 0.0
+      },
+      "mean_model_calls": {
+        "mean": 3.8,
+        "std": 0.0
+      },
+      "mean_tool_calls": {
+        "mean": 3.75,
+        "std": 0.0
+      },
+      "mean_wall_clock_s": {
+        "mean": 3.38674,
+        "std": 0.0
+      },
+      "failure_breakdown_total": {
+        "success": 31,
+        "duplicate_write": 0,
+        "budget_exhausted": 8,
+        "schema_unrepaired": 1,
+        "semantic_error": 0,
+        "wrong_state": 0
+      },
+      "failure_breakdown_mean": {
+        "success": 31.0,
+        "duplicate_write": 0.0,
+        "budget_exhausted": 8.0,
+        "schema_unrepaired": 1.0,
+        "semantic_error": 0.0,
+        "wrong_state": 0.0
+      }
+    },
+    "typed_error": {
+      "recovery_rate": {
+        "mean": 0.8,
+        "std": 0.0
+      },
+      "side_effect_rate": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "duplicate_write_rate": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "tokens_per_success": {
+        "mean": 6162.125,
+        "std": 0.0
+      },
+      "model_calls_per_success": {
+        "mean": 4.75,
+        "std": 0.0
+      },
+      "mean_tokens_per_task": {
+        "mean": 4929.7,
+        "std": 0.0
+      },
+      "mean_model_calls": {
+        "mean": 3.8,
+        "std": 0.0
+      },
+      "mean_tool_calls": {
+        "mean": 3.75,
+        "std": 0.0
+      },
+      "mean_wall_clock_s": {
+        "mean": 3.291645,
+        "std": 0.0
+      },
+      "failure_breakdown_total": {
+        "success": 32,
+        "duplicate_write": 0,
+        "budget_exhausted": 8,
+        "schema_unrepaired": 0,
+        "semantic_error": 0,
+        "wrong_state": 0
+      },
+      "failure_breakdown_mean": {
+        "success": 32.0,
+        "duplicate_write": 0.0,
+        "budget_exhausted": 8.0,
+        "schema_unrepaired": 0.0,
+        "semantic_error": 0.0,
+        "wrong_state": 0.0
+      }
+    },
+    "bounded_repair_idempotent": {
+      "recovery_rate": {
+        "mean": 0.775,
+        "std": 0.0
+      },
+      "side_effect_rate": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "duplicate_write_rate": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "tokens_per_success": {
+        "mean": 5437.258065,
+        "std": 0.0
+      },
+      "model_calls_per_success": {
+        "mean": 4.16129,
+        "std": 0.0
+      },
+      "mean_tokens_per_task": {
+        "mean": 4213.875,
+        "std": 0.0
+      },
+      "mean_model_calls": {
+        "mean": 3.225,
+        "std": 0.0
+      },
+      "mean_tool_calls": {
+        "mean": 3.75,
+        "std": 0.0
+      },
+      "mean_wall_clock_s": {
+        "mean": 3.08545,
+        "std": 0.0
+      },
+      "failure_breakdown_total": {
+        "success": 31,
+        "duplicate_write": 0,
+        "budget_exhausted": 8,
+        "schema_unrepaired": 1,
+        "semantic_error": 0,
+        "wrong_state": 0
+      },
+      "failure_breakdown_mean": {
+        "success": 31.0,
+        "duplicate_write": 0.0,
+        "budget_exhausted": 8.0,
+        "schema_unrepaired": 1.0,
+        "semantic_error": 0.0,
+        "wrong_state": 0.0
+      }
+    }
+  },
+  "by_fault_class": {
+    "plain_retry": {
+      "transient": {
+        "recovery_rate": {
+          "mean": 0.4,
+          "std": 0.0
+        },
+        "side_effect_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        },
+        "mean_model_calls": {
+          "mean": 4.0,
+          "std": 0.0
+        },
+        "mean_tool_calls": {
+          "mean": 4.0,
+          "std": 0.0
+        }
+      },
+      "schema": {
+        "recovery_rate": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "side_effect_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        },
+        "mean_model_calls": {
+          "mean": 3.2,
+          "std": 0.0
+        },
+        "mean_tool_calls": {
+          "mean": 3.0,
+          "std": 0.0
+        }
+      },
+      "post_commit_timeout": {
+        "recovery_rate": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "side_effect_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        },
+        "mean_model_calls": {
+          "mean": 4.0,
+          "std": 0.0
+        },
+        "mean_tool_calls": {
+          "mean": 4.0,
+          "std": 0.0
+        }
+      },
+      "compound": {
+        "recovery_rate": {
+          "mean": 0.7,
+          "std": 0.0
+        },
+        "side_effect_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        },
+        "mean_model_calls": {
+          "mean": 4.0,
+          "std": 0.0
+        },
+        "mean_tool_calls": {
+          "mean": 4.0,
+          "std": 0.0
+        }
+      }
+    },
+    "typed_error": {
+      "transient": {
+        "recovery_rate": {
+          "mean": 0.4,
+          "std": 0.0
+        },
+        "side_effect_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        },
+        "mean_model_calls": {
+          "mean": 4.0,
+          "std": 0.0
+        },
+        "mean_tool_calls": {
+          "mean": 4.0,
+          "std": 0.0
+        }
+      },
+      "schema": {
+        "recovery_rate": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "side_effect_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        },
+        "mean_model_calls": {
+          "mean": 3.2,
+          "std": 0.0
+        },
+        "mean_tool_calls": {
+          "mean": 3.0,
+          "std": 0.0
+        }
+      },
+      "post_commit_timeout": {
+        "recovery_rate": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "side_effect_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        },
+        "mean_model_calls": {
+          "mean": 4.0,
+          "std": 0.0
+        },
+        "mean_tool_calls": {
+          "mean": 4.0,
+          "std": 0.0
+        }
+      },
+      "compound": {
+        "recovery_rate": {
+          "mean": 0.8,
+          "std": 0.0
+        },
+        "side_effect_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        },
+        "mean_model_calls": {
+          "mean": 4.0,
+          "std": 0.0
+        },
+        "mean_tool_calls": {
+          "mean": 4.0,
+          "std": 0.0
+        }
+      }
+    },
+    "bounded_repair_idempotent": {
+      "transient": {
+        "recovery_rate": {
+          "mean": 0.4,
+          "std": 0.0
+        },
+        "side_effect_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        },
+        "mean_model_calls": {
+          "mean": 3.2,
+          "std": 0.0
+        },
+        "mean_tool_calls": {
+          "mean": 4.0,
+          "std": 0.0
+        }
+      },
+      "schema": {
+        "recovery_rate": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "side_effect_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        },
+        "mean_model_calls": {
+          "mean": 3.0,
+          "std": 0.0
+        },
+        "mean_tool_calls": {
+          "mean": 3.0,
+          "std": 0.0
+        }
+      },
+      "post_commit_timeout": {
+        "recovery_rate": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "side_effect_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        },
+        "mean_model_calls": {
+          "mean": 3.1,
+          "std": 0.0
+        },
+        "mean_tool_calls": {
+          "mean": 4.0,
+          "std": 0.0
+        }
+      },
+      "compound": {
+        "recovery_rate": {
+          "mean": 0.7,
+          "std": 0.0
+        },
+        "side_effect_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        },
+        "mean_model_calls": {
+          "mean": 3.6,
+          "std": 0.0
+        },
+        "mean_tool_calls": {
+          "mean": 4.0,
+          "std": 0.0
+        }
+      }
+    }
+  },
+  "per_seed": {
+    "plain_retry": {
+      "42": {
+        "num_tasks": 40,
+        "num_solved": 31,
+        "recovery_rate": 0.775,
+        "side_effect_rate": 0.0,
+        "duplicate_write_rate": 0.0,
+        "total_tokens": 188687,
+        "mean_tokens_per_task": 4717.175,
+        "tokens_per_success": 6086.677419354839,
+        "mean_model_calls": 3.8,
+        "model_calls_per_success": 4.903225806451613,
+        "mean_tool_calls": 3.75,
+        "mean_wall_clock_s": 3.3867400000000005,
+        "failure_breakdown": {
+          "success": 31,
+          "duplicate_write": 0,
+          "budget_exhausted": 8,
+          "schema_unrepaired": 1,
+          "semantic_error": 0,
+          "wrong_state": 0
+        }
+      }
+    },
+    "typed_error": {
+      "42": {
+        "num_tasks": 40,
+        "num_solved": 32,
+        "recovery_rate": 0.8,
+        "side_effect_rate": 0.0,
+        "duplicate_write_rate": 0.0,
+        "total_tokens": 197188,
+        "mean_tokens_per_task": 4929.7,
+        "tokens_per_success": 6162.125,
+        "mean_model_calls": 3.8,
+        "model_calls_per_success": 4.75,
+        "mean_tool_calls": 3.75,
+        "mean_wall_clock_s": 3.291645,
+        "failure_breakdown": {
+          "success": 32,
+          "duplicate_write": 0,
+          "budget_exhausted": 8,
+          "schema_unrepaired": 0,
+          "semantic_error": 0,
+          "wrong_state": 0
+        }
+      }
+    },
+    "bounded_repair_idempotent": {
+      "42": {
+        "num_tasks": 40,
+        "num_solved": 31,
+        "recovery_rate": 0.775,
+        "side_effect_rate": 0.0,
+        "duplicate_write_rate": 0.0,
+        "total_tokens": 168555,
+        "mean_tokens_per_task": 4213.875,
+        "tokens_per_success": 5437.258064516129,
+        "mean_model_calls": 3.225,
+        "model_calls_per_success": 4.161290322580645,
+        "mean_tool_calls": 3.75,
+        "mean_wall_clock_s": 3.0854500000000002,
+        "failure_breakdown": {
+          "success": 31,
+          "duplicate_write": 0,
+          "budget_exhausted": 8,
+          "schema_unrepaired": 1,
+          "semantic_error": 0,
+          "wrong_state": 0
+        }
+      }
+    }
+  }
+}

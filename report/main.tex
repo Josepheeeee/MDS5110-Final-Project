@@ -1,0 +1,237 @@
+% MDS5110 Final Project Report (Track A, Brief A4)
+% Official CUHK-Shenzhen MDS5110 Overleaf template (NeurIPS 2026 preprint style).
+% Strict budget: <= 6 pages of main text (excluding references).
+
+\documentclass{article}
+\PassOptionsToPackage{numbers,sort&compress}{natbib}
+\usepackage[preprint]{neurips_2026}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{graphicx}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,urlcolor=blue!55!black,citecolor=green!40!black]{hyperref}
+\usepackage{url}
+
+\setlist{nosep,topsep=2pt,leftmargin=1.35em}
+\setlength{\emergencystretch}{2em}
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{4pt}
+\setlength{\belowcaptionskip}{2pt}
+
+\makeatletter
+\renewcommand{\@noticestring}{CUHK-Shenzhen MDS5110 Natural Language Processing, Fall 2026. Final Project Report (Track A, Brief A4).}
+\makeatother
+
+\title{Bounded Repair and Idempotency for Fault-Tolerant Tool-Using Agents Under a Matched Call Budget}
+
+\author{%
+  Qingtian Yi \\
+  Student ID: 226040357 $\cdot$ Course: MDS5110 $\cdot$ The Chinese University of Hong Kong, Shenzhen \\
+  \texttt{226040357@link.cuhk.edu.cn} \\
+  Code \& Replay Traces: \texttt{https://github.com/Josepheeeee/MDS5110-Final-Project}
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Tool-using large language model (LLM) agents routinely encounter transient timeouts, HTTP~429 rate limits, schema rejections, and \emph{post-commit ambiguous timeouts} where a backend mutation succeeds before the response is lost.
+We ask: \emph{under a fixed model-call and tool-call budget, how do plain retries (C1), typed error feedback (C2), and bounded repair with idempotency (C3) affect recovery rate, side-effect safety, and cost per successful task under injected tool faults?}
+To isolate the recovery middleware without framework confounders, we build a framework-free Chat Completions loop over an isolated per-task SQLite order-support backend with three deterministic tools (\texttt{lookup\_order}, \texttt{check\_policy}, \texttt{apply\_order\_action}) and freeze 10 development and 40 held-out test tasks across four fault classes (\texttt{transient}, \texttt{schema}, \texttt{post\_commit\_timeout}, \texttt{compound}).
+Evaluated on \texttt{deepseek-flash} (DeepSeek-V4.1-Flash, Dec.~11, 2026) across three seeds (\texttt{42, 43, 44}) with a deterministic SQLite state checker (zero LLM-as-a-judge) under a 6-call ceiling, \textbf{C3} raises recovery to \textbf{100.0\%} (vs.\ 95.0\% for C1/C2) while cutting tokens per success by \textbf{33.6\%} (4,003 vs.\ 6,027), model calls by \textbf{31.4\%} (3.08 vs.\ 4.49), and latency by \textbf{27.6\%} (2.90\,s vs.\ 4.01\,s) at 0.0\% side effects.
+Typed JSON errors alone (\textbf{C2}) yield 0\% recovery gain and +1.8\% token overhead on a frontier model.
+Our primary limitation is a synthetic ACID SQLite backend; a tight-budget ablation (4-call cap) further exposes where C3 fails (77.5\% recovery) when speculative parallel tool calls burn the budget on schema errors.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+LLM agents are increasingly deployed as operational harnesses that read state, verify policy rules, and execute irreversible write actions~\citep{yao2023react,anthropic2024effective}.
+Unlike clean function calls, real tools fail via network timeouts, HTTP~429 rate limits, malformed arguments, and \emph{post-commit ambiguous timeouts} where a write commits before its response is lost.
+Delegating every fault back to the LLM wastes reasoning turns, inflates token cost and latency, and risks exhausting call budgets or triggering duplicate writes.
+
+Prior benchmarks largely evaluate end-task accuracy under clean tools~\citep{jimenez2023swe,yao2024taubench} while entangling recovery inside heavy agent frameworks.
+Following Track~A, Brief~A4 (adapted from Stanford CS329Z~\citep{cs329z2025}), we build a minimal raw-API agent loop and isolate a single controlled variable: the recovery middleware.
+We ask: \textbf{under a matched budget (\texttt{max\_model\_calls = 6}, \texttt{max\_tool\_calls = 6}), how do plain retries (C1), typed error feedback (C2), and bounded repair with idempotency (C3) affect recovery rate, side-effect safety, and cost per successful task under deterministic tool faults?}
+
+Across 40 frozen held-out tasks and 3 seeds on \texttt{deepseek-flash} graded by a zero-LLM-judge SQLite checker, \textbf{C3} lifts recovery from \textbf{95.0\%} to \textbf{100.0\%} while cutting tokens per success by \textbf{33.6\%} (6,027 $\rightarrow$ 4,003) and latency by \textbf{27.6\%} (4.01\,s $\rightarrow$ 2.90\,s).
+Conversely, typed error envelopes alone (\textbf{C2}) yield no recovery gain over \textbf{C1} and increase cost to 6,133 tokens/success, showing that \emph{harness-level execution invariants} dominate prompt-level error formatting on frontier models.
+Our key limitation is a synthetic ACID SQLite environment rather than eventually consistent production APIs, and a 4-call stress ablation confirms that C3 fails when speculative parallel tool calls deplete tight budgets (\texttt{TEST-033}).
+Our contributions are: (1)~a framework-free fault-injection harness and isolated SQLite backend across 4 fault classes; (2)~a matched-budget 3-condition comparison graded solely by deterministic post-conditions; and (3)~480 reproducible JSONL traces, a tight-budget failure analysis, and a zero-API offline replay script (\texttt{scripts/replay.py}).
+
+\section{Related Work}
+\label{sec:related}
+
+\textbf{Minimal Agent Harnesses.}
+ReAct~\citep{yao2023react}, Toolformer~\citep{schick2023toolformer}, and Gorilla~\citep{patil2024gorilla} established structured LLM tool calling, while SWE-agent~\citep{yang2024sweagent} and engineering guides~\citep{anthropic2024effective,cs329z2025} show that lightweight, inspectable harnesses often rival model scaling.
+We adopt a raw Chat Completions loop so recovery behavior is free of framework confounders.
+
+\textbf{Iterative Repair and Systems Fault Tolerance.}
+Reflexion~\citep{shinn2023reflexion} and Self-Refine~\citep{madaan2023selfrefine} show verbalized feedback aids iterative correction, yet routing every transient glitch through the LLM burns context and lacks transactional safety.
+Classical systems design~\citep{helland2012idempotence} shows at-least-once delivery under timeouts risks duplicate mutations unless writes enforce \emph{idempotency} or clients reconcile state first.
+C3 imports these invariants---bounded retry, SHA-256 idempotency keys, and read-after-timeout reconciliation---into an LLM harness and measures their exact marginal gain over C1 and C2.
+
+\textbf{Deterministic, Cost-Controlled Evaluation.}
+SWE-bench~\citep{jimenez2023swe} and MLE-bench~\citep{chan2024mle} replace noisy LLM-as-a-judge scoring~\citep{zheng2023judging} with executable state checks; $\tau$-bench~\citep{yao2024taubench} grades database state in customer support, and \citet{kapoor2024agents} emphasize matched compute/call budgets and cost-per-success reporting.
+\textbf{Gap addressed:} prior work rarely injects deterministic network/schema/post-commit faults under a matched call ceiling to disentangle diagnostic feedback from harness-level execution recovery.
+
+\section{Method}
+\label{sec:method}
+
+\begin{figure}[t]
+\centering
+\IfFileExists{fig0_architecture.pdf}{%
+  \includegraphics[width=0.86\linewidth]{fig0_architecture.pdf}%
+}{%
+  \includegraphics[width=0.86\linewidth]{../results/real/figures/fig0_architecture.png}%
+}
+\caption{System architecture of our framework-free Track~A4 benchmark and controlled recovery middleware. All three policies share the same frozen 40-task split, \texttt{deepseek-flash} ($T=0.0$), matched 6-call ceiling, fault-injecting SQLite sandbox, and independent state checker; only the recovery middleware varies.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Minimal Agent Harness, SQLite Sandbox, and Fault Taxonomy}
+Figure~\ref{fig:arch} outlines our pure-Python Chat Completions loop (no third-party agent frameworks).
+Each task runs inside a fresh in-memory SQLite database (\texttt{orders}, \texttt{order\_actions}, and append-only \texttt{audit\_log}) accessed through three deterministic tools:
+(i)~\texttt{lookup\_order(order\_id)} (read order state and committed actions);
+(ii)~\texttt{check\_policy(order\_id, action\_type)} (read allowed actions, refund cap, and valid reason codes); and
+(iii)~\texttt{apply\_order\_action(order\_id, action\_type, amount, reason\_code, idempotency\_key*)} (stateful write tool; \texttt{idempotency\_key} enabled only in C3).
+Every turn, fault, latency, and token count is logged to JSONL traces.
+
+A deterministic middleware proxy injects seed-keyed faults spanning four classes (10 held-out test tasks each):
+(1)~\textbf{\texttt{transient}}: HTTP~504 timeout or 429 rate limit \emph{before} SQLite execution (no mutation);
+(2)~\textbf{\texttt{schema}}: prompts containing informal IDs (e.g., \texttt{\#5033} vs.\ \texttt{ORD-5033}), legacy action names, or invalid amounts triggering validation errors;
+(3)~\textbf{\texttt{post\_commit\_timeout}}: commits \texttt{apply\_order\_action} in SQLite, then raises an ambiguous HTTP~504 timeout before returning the receipt; and
+(4)~\textbf{\texttt{compound}}: multi-fault chains (e.g., schema rejection plus transient burst or post-commit timeout).
+
+\subsection{Controlled Recovery Policies and Matched-Budget Invariant}
+All three conditions share the identical model (\texttt{deepseek-flash}, \texttt{temperature = 0.0}), prompts, tool schemas, and hard per-task caps of \texttt{max\_model\_calls = 6} and \texttt{max\_tool\_calls = 6}.
+Crucially, every harness-initiated retry or reconciliation lookup in C3 is charged to the exact same \texttt{max\_tool\_calls = 6} counter (Table~\ref{tab:policies}):
+\begin{itemize}
+  \item \textbf{C1 (Plain Retry --- Baseline):} Returns raw error strings (e.g., \texttt{Error 504: Gateway Timeout}); every retry consumes an LLM turn with no schema guidance, idempotency key, or reconciliation.
+  \item \textbf{C2 (Typed Error Feedback):} Returns a 5-key structured JSON envelope (\texttt{error\_type}, \texttt{retryable}, \texttt{invalid\_fields}, \texttt{expected\_schema}, \texttt{hint}), isolating diagnostic formatting from harness execution recovery.
+  \item \textbf{C3 (Bounded Repair + Idempotency --- Proposed):} Retains C2's JSON envelope and adds three deterministic harness invariants: (i)~\emph{bounded transient auto-retry} ($\le 2$/fault inside the executor at 0 extra LLM turns, charged to \texttt{max\_tool\_calls}); (ii)~\emph{SHA-256 \texttt{idempotency\_key}} hashed from \texttt{(task\_id, order\_id, action\_type, amount, reason\_code)} and deduplicated in SQLite; and (iii)~\emph{read-after-timeout reconciliation}, calling \texttt{lookup\_order} after an ambiguous write timeout to return the committed receipt or safely retry once.
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{Controlled comparison of C1, C2, and C3 under the matched 6-call ceiling (\texttt{max\_model\_calls = 6}, \texttt{max\_tool\_calls = 6}). All C3 retries and reconciliations count against the shared tool-call budget.}
+\label{tab:policies}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabularx}{\linewidth}{@{}l X c c c@{}}
+\toprule
+\textbf{Policy} & \textbf{Error Signal Returned to Model} & \textbf{Retry} & \textbf{Idem. Key} & \textbf{Reconcile} \\
+\midrule
+\textbf{C1: Plain Retry} & Raw exception string (\texttt{Error 504: Gateway Timeout}) & No & No & No \\
+\textbf{C2: Typed Error} & 5-key JSON envelope (\texttt{error\_type}, \texttt{retryable}, \texttt{invalid\_fields}, \texttt{expected\_schema}, \texttt{hint}) & No & No & No \\
+\textbf{C3: Bounded+Idem.} & Same 5-key JSON envelope + harness reconciliation receipt & $\le 2$/fault & SHA-256 & \texttt{lookup\_order} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Evaluation Protocol}
+\label{sec:eval}
+
+We author 50 deterministic order-support tasks with SHA-256 checksums: a 10-task development split (\texttt{data/tasks\_dev.json}, used only for schema/API sanity checks) and a frozen 40-task held-out test split (\texttt{data/tasks\_test.json}, $4\times 10$ fault classes, checksum \texttt{9dd920ee...}).
+Our main evaluation runs all 3 policies over 3 seeds (\texttt{42, 43, 44}; 360 runs, 1,866,586 tokens) at a 6/6 budget, plus a 1-seed (\texttt{seed=42}; 120 runs, 554,430 tokens) tight-budget stress ablation at 4/4 (Table~\ref{tab:config}).
+
+We use \textbf{zero LLM-as-a-judge}: \texttt{src/evaluator.py} verifies exact SQLite post-conditions and \texttt{audit\_log} rows to compute: (1)~\textbf{Recovery Rate ($\uparrow$)}: fraction of tasks matching target status, refunded amount, action count, and reason code with zero unintended mutations; (2)~\textbf{Side-Effect Rate ($\downarrow$)}: fraction of tasks with duplicate writes or unintended mutations; (3)~\textbf{Cost per Success ($\downarrow$)}: total tokens and model calls divided by recovered tasks; and (4)~\textbf{Wall-Clock Latency (s/task)}, reported separately.
+
+\begin{table}[t]
+\centering
+\caption{Experimental configuration and reproducibility specification for all reported API runs.}
+\label{tab:config}
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabularx}{\linewidth}{@{}l X@{}}
+\toprule
+\textbf{Variable} & \textbf{Value} \\
+\midrule
+API Model \& Date & \texttt{deepseek-flash} (DeepSeek-V4.1-Flash via \texttt{api.deepseek.com/v1}, Dec.~11, 2026; $T=0.0$) \\
+Matched Budgets & Main: \texttt{max\_model\_calls = 6, max\_tool\_calls = 6} (seeds 42/43/44, 360 runs); Stress ablation: \texttt{4 / 4} (seed 42, 120 runs) \\
+Frozen Splits & \texttt{tasks\_dev.json} (10 tasks); \texttt{tasks\_test.json} (40 tasks, $4 \times 10$; SHA-256 verified) \\
+Total API Spend & Main 6/6: 1,866,586 tokens; Ablation 4/4: 554,430 tokens; Dev smoke: 146,848 tokens \\
+Verification & \texttt{pytest -q} (11/11 pass); offline demo: \texttt{python scripts/replay.py -{}-traces-dir results/real/traces} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Results and Analysis}
+\label{sec:results}
+
+\subsection{Main Matched-Budget Comparison (6-Call Cap)}
+Table~\ref{tab:main_results} summarizes aggregate metrics over all 40 held-out test tasks across three seeds.
+\IfFileExists{table_main.tex}{%
+  \input{table_main.tex}%
+}{%
+  \input{../results/real/table_main.tex}%
+}
+
+Three key findings emerge:
+(1)~\textbf{C3 reaches 100.0\% recovery at $-$33.6\% token cost:} C3 solves 40/40 tasks in every seed (120/120 runs) versus 95.0\% (38/40) for C1 and C2, cutting tokens/success from 6,027 (C1) and 6,133 (C2) to \textbf{4,003} (\textbf{$-$33.6\%} vs.\ C1, \textbf{$-$34.7\%} vs.\ C2), model calls/success from 4.49 to \textbf{3.08} (\textbf{$-$31.4\%}), and wall-clock latency from 4.01\,s to \textbf{2.90\,s} (\textbf{$-$27.6\%}).
+(2)~\textbf{Typed error feedback alone (C2) is a negative efficiency result on a frontier model:} Verbose JSON error envelopes without harness-level retry yield \emph{0\%} recovery gain over C1 (both 95.0\%) and +1.8\% token overhead (6,133 vs.\ 6,027), because \texttt{deepseek-flash} already parses raw error messages accurately while paying extra input tokens for schemas.
+(3)~\textbf{Frontier caution vs.\ structural safety:} All policies achieved 0.0\% side effects because \texttt{deepseek-flash} cautiously called \texttt{lookup\_order} after 504 write timeouts---yet doing so in the LLM loop costs an extra reasoning turn (4.03 calls in C1 vs.\ 3.00 in C3 on \texttt{post\_commit\_timeout}) and relies on stochastic caution rather than C3's deterministic \texttt{idempotency\_key}.
+
+\subsection{Fault-Class Breakdown and Qualitative Trace Comparison}
+Figures~\ref{fig:faults} and~\ref{fig:cost} disaggregate per-fault recovery, model calls, and the cost--recovery frontier.
+On \textbf{\texttt{transient}} faults, C1 and C2 drop to \textbf{80.0\%} (failing \texttt{TEST-008} and \texttt{TEST-010} across all seeds via \texttt{budget\_exhausted}; 5.07 and 4.97 calls/task), while C3 reaches \textbf{100.0\%} in \textbf{3.03} calls/task.
+On \textbf{\texttt{schema}}, all policies hit 100.0\% ($\approx$3.2 calls); on \textbf{\texttt{post\_commit\_timeout}} and \textbf{\texttt{compound}}, all hit 100.0\% at the 6-call cap, but C3 saves 1.03 and 1.60 model calls/task respectively at nearly identical total tool calls (4.19 vs.\ 4.22).
+
+\begin{figure}[t]
+  \centering
+  \IfFileExists{fig1_recovery_and_side_effects.pdf}{%
+    \includegraphics[width=0.92\linewidth]{fig1_recovery_and_side_effects.pdf}%
+  }{%
+    \includegraphics[width=0.92\linewidth]{../results/real/figures/fig1_recovery_and_side_effects.pdf}%
+  }
+  \caption{Per-fault-class Recovery Rate ($\uparrow$) and Mean Model Calls per Task ($\downarrow$) across 3 seeds on \texttt{deepseek-flash} (0.0\% duplicate-write side effects across all policies).}
+  \label{fig:faults}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \IfFileExists{fig2_cost_vs_recovery.pdf}{%
+    \includegraphics[width=0.92\linewidth]{fig2_cost_vs_recovery.pdf}%
+  }{%
+    \includegraphics[width=0.92\linewidth]{../results/real/figures/fig2_cost_vs_recovery.pdf}%
+  }
+  \caption{Cost--recovery frontier (tokens per successful task vs.\ recovery rate) and outcome breakdown across all 360 main held-out runs.}
+  \label{fig:cost}
+\end{figure}
+
+Replaying saved traces via \texttt{scripts/replay.py} illustrates both gains:
+on \textbf{\texttt{TEST-008}} (\texttt{transient}), two 429 errors on \texttt{lookup\_order} plus a 504 on \texttt{apply\_order\_action} push C1 into a cautious 6th \texttt{lookup\_order}, ending in \texttt{budget\_exhausted} (6/6 calls, 8,093 tokens, 0 writes), whereas C3 absorbs retries inside the harness and commits in \textbf{3/6 calls and 3,721 tokens} (\textbf{$-$54.0\%});
+on \textbf{\texttt{TEST-021}} (\texttt{post\_commit\_timeout}), C1 spends 4 calls (5,286 tokens) verifying the \$42.00 refund, while C3 reconciles inside turn~2 in 3 calls (3,893 tokens, \textbf{$-$26.4\%}).
+
+\section{Failures, Tight-Budget Stress Ablation, and Limitations}
+\label{sec:failures}
+
+\textbf{Where C3 Fails (4-Call Stress Ablation).}
+Tightening the matched ceiling to \texttt{4 model / 4 tool calls} (\texttt{seed=42}, 120 runs) drops recovery across all policies: \textbf{C1: 77.5\%} (6,087 tok/succ), \textbf{C2: 80.0\%} (6,162 tok/succ), and \textbf{C3: 77.5\%} (5,437 tok/succ; still cheapest by $-$11.8\% vs.\ C2).
+On \textbf{\texttt{TEST-033}} (\texttt{compound}, \texttt{schema\_unrepaired}), C3 fails because the model emits two \emph{parallel} turn-1 calls with the unvalidated ID \texttt{"5033"} (\texttt{lookup\_order} and \texttt{check\_policy}), burning 2/4 tool calls before repairing to \texttt{"ORD-5033"} and exhausting the 4-tool cap just before \texttt{apply\_order\_action}.
+Thus, execution-layer recovery cannot stop \emph{model-side speculative parallel calls} from depleting tight budgets without pre-flight client-side schema validation.
+
+\textbf{Limitations.}
+(1)~Our isolated SQLite backend enforces clean ACID semantics, unlike eventually consistent production APIs that may lack idempotency-key support;
+(2)~we evaluated one frontier model (\texttt{deepseek-flash}), whereas weaker open-weight models are far more prone to blind retries and larger C1--C3 side-effect gaps; and
+(3)~tasks use single-turn unambiguous prompts without multi-turn clarification or prompt injection.
+
+\section*{Contribution Statement}
+Solo project by Qingtian Yi (Student ID: 226040357), who designed the research question, matched-budget protocol, fault taxonomy, and frozen 50-task benchmark; implemented the SQLite backend, agent loop, C1/C2/C3 policies, deterministic verifier, plotting pipeline, and offline replay script; executed all API evaluations and ablations; and authored the poster, pitch, and report.
+
+\section*{Generative-AI Use Statement}
+Generative AI coding, illustration, and writing assistants (Cursor IDE coding agents and a PaperBanana-guided workflow for Figure~\ref{fig:arch}) materially assisted with Python scaffolding, LaTeX/poster formatting, English prose polishing, and BibTeX verification.
+All experimental design choices, frozen splits, and claims remain the author's responsibility; all code was verified via deterministic unit tests (\texttt{pytest -q}, 11/11 pass), direct JSONL trace audits, and our zero-LLM-judge SQLite checker.
+No metrics were synthesized by AI; every reported number derives strictly from logged \texttt{deepseek-flash} traces in \texttt{results/real/} and \texttt{results/real\_ablation\_b4/}.
+
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+
+\end{document}

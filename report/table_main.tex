@@ -1,0 +1,19 @@
+% Auto-generated from results/real/summary.json (formatted for NeurIPS single-column width)
+\begin{table}[t]
+\centering
+\caption{Main evaluation results on the frozen \texttt{test} split (40 tasks, seeds \texttt{[42, 43, 44]}; Model: \texttt{deepseek-flash}, $T=0.0$). Matched budget: $\le 6$ model calls and $\le 6$ tool calls.}
+\label{tab:main_results}
+\small
+\setlength{\tabcolsep}{4.5pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Policy} & \textbf{Recovery (\%) $\uparrow$} & \textbf{Side-Eff. (\%) $\downarrow$} & \textbf{Tokens / Succ. $\downarrow$} & \textbf{Calls / Succ. $\downarrow$} & \textbf{Latency (s) $\downarrow$} \\
+\midrule
+C1: Plain Retry & 95.0 $\pm$ 0.0 & 0.0 $\pm$ 0.0 & 6,027 $\pm$ 47 & 4.49 $\pm$ 0.07 & 4.01 $\pm$ 0.04 \\
+C2: Typed Error & 95.0 $\pm$ 0.0 & 0.0 $\pm$ 0.0 & 6,133 $\pm$ 80 & 4.46 $\pm$ 0.04 & 3.92 $\pm$ 0.04 \\
+\textbf{C3: Bounded Repair + Idem.} & \textbf{100.0 $\pm$ 0.0} & \textbf{0.0 $\pm$ 0.0} & \textbf{4,003 $\pm$ 42} & \textbf{3.08 $\pm$ 0.03} & \textbf{2.90 $\pm$ 0.04} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}

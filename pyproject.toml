@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mds5110-minimal-recovery-agent"
+version = "0.1.0"
+description = "MDS5110 Final Project (Track A, Brief A4): Minimal Agent with Recovery Mechanism"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "openai>=1.40.0",
+    "pydantic>=2.7.0",
+    "matplotlib>=3.8.0",
+    "pytest>=8.0.0",
+    "python-dotenv>=1.0.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra"
